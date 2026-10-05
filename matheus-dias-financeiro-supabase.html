@@ -254,6 +254,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     <div class="nav-label">Visão geral</div>
     <a class="nav-item active" data-view="dashboard"><span class="ic">◈</span> Dashboard</a>
     <a class="nav-item" data-view="lancamentos"><span class="ic">≡</span> Lançamentos <span class="dot" id="c-lanc"></span></a>
+    <a class="nav-item" data-view="ganhos"><span class="ic">↑</span> Ganhos <span class="dot" id="c-ganho"></span></a>
     <div class="nav-label">Estrutura</div>
     <a class="nav-item" data-view="cartoes"><span class="ic">▭</span> Cartões <span class="dot" id="c-card"></span></a>
     <a class="nav-item" data-view="parcelamentos"><span class="ic">⋯</span> Parcelamentos</a>
@@ -323,6 +324,11 @@ const RECOR = ['mensal','semanal','anual'];
 const INV_TIPO = ['CDB','CDI','Tesouro Direto','Conta remunerada','Poupança','Fundo','Outros'];
 const INV_OBJ = ['Reserva de emergência','Reserva da empresa','Impostos','Capital de giro','Longo prazo','Outros'];
 const INV_LIQ = ['Diária','No vencimento','D+1','D+30','Outros'];
+const INC_CAT = {
+  PF:['Salário','Comissão','Vendas','Freelance / Serviços','Rendimentos','Reembolso','Presente','Outros'],
+  PJ:['Vendas','Serviços prestados','Comissões','Honorários','Rendimentos','Aporte','Reembolso','Outros PJ']
+};
+const RECEB = ['Pix','Transferência','Dinheiro','Boleto','Cartão','Depósito','Outros'];
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 /* ---------- SUPABASE ---------- */
@@ -334,7 +340,7 @@ let sb = null;
 try{ if(window.supabase&&window.supabase.createClient){ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth:{ persistSession:true, autoRefreshToken:true } }); } }
 catch(err){ console.error('Falha ao iniciar Supabase:', err); }
 let USER = null;
-let DB = { cards:[], expenses:[], installments:[], fixed:[], invest:[], paidInvoices:[], fixedPayments:[] };
+let DB = { cards:[], expenses:[], installments:[], fixed:[], invest:[], paidInvoices:[], fixedPayments:[], incomes:[] };
 function uid(){ return crypto.randomUUID(); }
 
 /* mapeamento camelCase (app) <-> snake_case (banco) */
@@ -355,7 +361,10 @@ const MAP = {
     from:r=>({id:r.id,tipo:r.tipo,nome:r.nome,valor:Number(r.valor)||0,categoria:r.categoria||'',formaPagamento:r.forma_pagamento||'',venc:r.venc,recorrencia:r.recorrencia||'mensal',status:r.status||'pendente'}) },
   investments:{ cache:'invest',
     to:o=>({id:o.id,data:o.data||null,tipo:o.tipo,instituicao:o.instituicao,nome_apl:o.nomeApl||null,tipo_inv:o.tipoInv||null,valor_aplicado:num(o.valorAplicado),valor_atual:num(o.valorAtual),objetivo:o.objetivo||null,liquidez:o.liquidez||null,vencimento:o.vencimento||null,rendimento_txt:o.rendimentoTxt||null,observacoes:o.observacoes||null}),
-    from:r=>({id:r.id,data:r.data,tipo:r.tipo,instituicao:r.instituicao,nomeApl:r.nome_apl||'',tipoInv:r.tipo_inv||'',valorAplicado:Number(r.valor_aplicado)||0,valorAtual:Number(r.valor_atual)||0,objetivo:r.objetivo||'',liquidez:r.liquidez||'',vencimento:r.vencimento||'',rendimentoTxt:r.rendimento_txt||'',observacoes:r.observacoes||''}) }
+    from:r=>({id:r.id,data:r.data,tipo:r.tipo,instituicao:r.instituicao,nomeApl:r.nome_apl||'',tipoInv:r.tipo_inv||'',valorAplicado:Number(r.valor_aplicado)||0,valorAtual:Number(r.valor_atual)||0,objetivo:r.objetivo||'',liquidez:r.liquidez||'',vencimento:r.vencimento||'',rendimentoTxt:r.rendimento_txt||'',observacoes:r.observacoes||''}) },
+  incomes:{ cache:'incomes',
+    to:o=>({id:o.id,data:o.data,valor:num(o.valor),tipo:o.tipo,categoria:o.categoria||null,forma_recebimento:o.forma||null,descricao:o.descricao||null,observacao:o.observacao||null}),
+    from:r=>({id:r.id,data:r.data,valor:Number(r.valor)||0,tipo:r.tipo,categoria:r.categoria||'',forma:r.forma_recebimento||'',descricao:r.descricao||'',observacao:r.observacao||''}) }
 };
 function upsertCache(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);}
 function removeCache(arr,id){const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);}
@@ -428,8 +437,8 @@ function monthNav(){ return `<div style="display:flex;align-items:center;gap:8px
 /* carga inicial */
 async function loadAll(){
   const q=t=>sb.from(t).select('*');
-  const [c,e,i,f,v,p,fp]=await Promise.all([q('cards'),q('expenses'),q('installments'),q('fixed_bills'),q('investments'),q('paid_invoices'),q('fixed_payments')]);
-  const err=[c,e,i,f,v,p,fp].find(r=>r.error); if(err)throw err.error;
+  const [c,e,i,f,v,p,fp,inc]=await Promise.all([q('cards'),q('expenses'),q('installments'),q('fixed_bills'),q('investments'),q('paid_invoices'),q('fixed_payments'),q('incomes')]);
+  const err=[c,e,i,f,v,p,fp,inc].find(r=>r.error); if(err)throw err.error;
   DB.cards=(c.data||[]).map(MAP.cards.from);
   DB.expenses=(e.data||[]).map(MAP.expenses.from);
   DB.installments=(i.data||[]).map(MAP.installments.from);
@@ -437,6 +446,7 @@ async function loadAll(){
   DB.invest=(v.data||[]).map(MAP.investments.from);
   DB.paidInvoices=(p.data||[]).map(r=>({id:r.id,cardId:r.card_id,invoiceKey:r.invoice_key}));
   DB.fixedPayments=(fp.data||[]).map(r=>({id:r.id,fixedId:r.fixed_id,monthKey:r.month_key}));
+  DB.incomes=(inc.data||[]).map(MAP.incomes.from);
 }
 
 /* realtime */
@@ -463,7 +473,7 @@ let _rtChannel=null;
 function initRealtime(){
   try{ if(_rtChannel){ sb.removeChannel(_rtChannel); _rtChannel=null; } }catch(e){}
   const ch=sb.channel('rt-fin-'+Date.now());
-  ['cards','expenses','installments','fixed_bills','investments','paid_invoices','fixed_payments'].forEach(t=>{
+  ['cards','expenses','installments','fixed_bills','investments','paid_invoices','fixed_payments','incomes'].forEach(t=>{
     ch.on('postgres_changes',{event:'*',schema:'public',table:t},pl=>applyRealtime(t,pl));
   });
   ch.subscribe();
@@ -517,6 +527,7 @@ function seed(){} /* sem seed no modo Supabase — comeca vazio */
 const VIEWS={
   dashboard:{t:'Dashboard',render:renderDashboard},
   lancamentos:{t:'Lançamentos',render:renderLancamentos},
+  ganhos:{t:'Ganhos',render:renderGanhos},
   cartoes:{t:'Cartões',render:renderCartoes},
   parcelamentos:{t:'Parcelamentos',render:renderParcelamentos},
   fixas:{t:'Contas fixas',render:renderFixas},
@@ -559,6 +570,9 @@ function renderDashboard(){
   const fixSoon=DB.fixed.filter(f=>inScope(f.tipo)&&!isFixPaid(f.id,ym(new Date()))).map(f=>({...f,d:nextDue(f)})).sort((a,b)=>a.d-b.d).slice(0,5);
   // parcelamentos futuros
   const future=DB.expenses.filter(e=>e.parcelamentoId&&inScope(e.tipo)&&parseYMD(e.data)>new Date()).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,5);
+  const ganhoMes=DB.incomes.filter(i=>inScope(i.tipo)&&sameMonth(i.data,refMonth)).reduce((s,i)=>s+i.valor,0);
+  const saldo=ganhoMes-total;
+  const investTotal=DB.invest.filter(i=>inScope(i.tipo)).reduce((s,i)=>s+(i.valorAtual||i.valorAplicado),0);
 
   let h=`
   <div class="filters" style="justify-content:flex-start;margin-bottom:6px">${monthNav()}</div>
@@ -567,6 +581,13 @@ function renderDashboard(){
     <div class="card stat pf"><div class="lab">Pessoa Física</div><div class="val">${money(totPF)}</div><div class="meta">PF · ${monthName(refMonth)}</div></div>
     <div class="card stat pj"><div class="lab">Pessoa Jurídica</div><div class="val">${money(totPJ)}</div><div class="meta">PJ · ${monthName(refMonth)}</div></div>
     <div class="card stat warn"><div class="lab">↻ Esta semana</div><div class="val">${money(totWeek)}</div><div class="meta">${String(mon.getDate()).padStart(2,'0')}/${mon.getMonth()+1} – ${String(sun.getDate()).padStart(2,'0')}/${sun.getMonth()+1}</div></div>
+  </div>
+
+  <div class="grid g-4" style="margin-top:14px">
+    <div class="card stat" style="border-top:2px solid var(--ok)"><div class="lab">↑ Ganhos do mês</div><div class="val pos">${money(ganhoMes)}</div><div class="meta">entradas</div></div>
+    <div class="card stat" style="border-top:2px solid var(--danger)"><div class="lab">↓ Gastos do mês</div><div class="val neg">${money(total)}</div><div class="meta">saídas</div></div>
+    <div class="card stat ${saldo>=0?'acc':'warn'}"><div class="lab">= Saldo do mês</div><div class="val ${saldo>=0?'pos':'neg'}">${money(saldo)}</div><div class="meta">ganhos − gastos</div></div>
+    <div class="card stat"><div class="lab">◆ Investido</div><div class="val">${money(investTotal)}</div><div class="meta">valor atual</div></div>
   </div>
 
   <div class="grid g-2" style="margin-top:14px;grid-template-columns:1.5fr 1fr">
@@ -608,7 +629,7 @@ function renderDashboard(){
 
   <div class="section-head"><h2>Lançamentos recentes</h2><div class="line"></div>
     <button class="btn primary sm" onclick="openExpense()">+ Novo gasto</button></div>
-  ${expenseTable(scopeExpenses().slice().sort((a,b)=>b.data.localeCompare(a.data)).slice(0,8),false)}
+  ${recentTable(scopeExpenses())}
   `;
   $('#content').innerHTML=h;
   drawMonthChart();
@@ -674,6 +695,57 @@ function expenseTable(list,full){
       <button class="icon-btn" onclick="openExpense('${e.id}')" title="Editar">✎</button>
       <button class="icon-btn del" onclick="delExpense('${e.id}')" title="Excluir">✕</button>
     </div></td></tr>`;}).join('')}</tbody></table></div>`;
+}
+
+/* Lançamentos recentes do dashboard: agrupa cada parcelamento em 1 linha */
+function recentTable(all){
+  const seen={}, items=[];
+  all.forEach(e=>{
+    if(e.parcelamentoId){
+      if(seen[e.parcelamentoId]) return;
+      seen[e.parcelamentoId]=true;
+      const p=DB.installments.find(x=>x.id===e.parcelamentoId);
+      const parts=all.filter(x=>x.parcelamentoId===e.parcelamentoId);
+      const dStart=(p&&p.dataPrimeira)||parts.map(x=>x.data).sort()[0]||e.data;
+      items.push({group:true,pid:e.parcelamentoId,data:dStart,
+        descricao:(p&&p.descricao)||e.descricao||'Parcelamento',
+        categoria:(p&&p.categoria)||e.categoria,tipo:e.tipo,
+        formaPagamento:e.formaPagamento||'Cartão de crédito',
+        cartaoId:(p&&p.cartaoId)||e.cartaoId,
+        qtd:(p&&p.qtd)||parts.length,
+        valorParcela:(p&&p.valorParcela)||e.valor,
+        valorTotal:(p&&p.valorTotal)||parts.reduce((s,x)=>s+x.valor,0)});
+    } else { items.push({group:false,...e}); }
+  });
+  items.sort((a,b)=>b.data.localeCompare(a.data));
+  const list=items.slice(0,8);
+  if(!list.length)return`<div class="card empty"><div class="big">≡</div>Nenhum lançamento ainda.<br><button class="btn primary sm" style="margin-top:14px" onclick="openExpense()">+ Adicionar o primeiro</button></div>`;
+  return`<div class="tablewrap"><table><thead><tr>
+    <th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Pagamento</th><th class="num">Valor</th><th></th>
+  </tr></thead><tbody>${list.map(it=>{
+    if(it.group){return`<tr>
+      <td>${fmtDate(it.data)}</td>
+      <td>${esc(it.descricao)} <span class="tag muted">${it.qtd}x</span></td>
+      <td>${esc(it.categoria)}</td>
+      <td><span class="tag ${it.tipo.toLowerCase()}">${it.tipo}</span></td>
+      <td>${esc(it.formaPagamento||'—')}</td>
+      <td class="num" title="Total: ${money(it.valorTotal)}">${money(it.valorParcela)}<span style="color:var(--muted2);font-size:10px"> /mês</span></td>
+      <td><div class="row-actions">
+        <button class="icon-btn" onclick="viewParc('${it.pid}')" title="Ver parcelas">⋯</button>
+        <button class="icon-btn del" onclick="delParc('${it.pid}')" title="Excluir parcelamento">✕</button>
+      </div></td></tr>`;}
+    const e=it,c=e.cartaoId?cardById(e.cartaoId):null;
+    return`<tr>
+      <td>${fmtDate(e.data)}</td>
+      <td>${esc(e.descricao||'—')}${e.comprovante?' 📎':''}</td>
+      <td>${esc(e.categoria)}</td>
+      <td><span class="tag ${e.tipo.toLowerCase()}">${e.tipo}</span></td>
+      <td>${esc(e.formaPagamento||'—')}</td>
+      <td class="num">${money(e.valor)}</td>
+      <td><div class="row-actions">
+        <button class="icon-btn" onclick="openExpense('${e.id}')" title="Editar">✎</button>
+        <button class="icon-btn del" onclick="delExpense('${e.id}')" title="Excluir">✕</button>
+      </div></td></tr>`;}).join('')}</tbody></table></div>`;
 }
 
 function openExpense(id){
@@ -855,27 +927,31 @@ function openParc(){
     <div class="field"><div class="card pad" style="background:var(--bg2);text-align:center">
       <span class="eyebrow">Valor de cada parcela</span><div id="p-preview" style="font-size:20px;font-weight:600;margin-top:4px">R$ 0,00</div></div></div>
     <div class="field-row">
-      <div class="field half"><label class="lb">Cartão <span class="req">*</span></label><select id="p-card">${DB.cards.filter(c=>c.status==='ativo').map(c=>`<option value="${c.id}">${esc(c.nome)} · ${c.tipo}</option>`).join('')}</select></div>
+      <div class="field half"><label class="lb">Forma de pagamento <span class="req">*</span></label>
+        <select id="p-forma" onchange="togglePCard()"><option>Cartão de crédito</option><option>Boleto</option><option>Carnê</option><option>Pix</option><option>Dinheiro</option></select></div>
       <div class="field half"><label class="lb">Data 1ª parcela <span class="req">*</span></label><input type="date" id="p-data" value="${todayYMD()}"></div>
     </div>
+    <div class="field" id="p-cardWrap"><label class="lb">Cartão</label><select id="p-card"><option value="">—</option>${DB.cards.filter(c=>c.status==='ativo').map(c=>`<option value="${c.id}">${esc(c.nome)} · ${c.tipo}</option>`).join('')}</select></div>
     <div class="field-row">
       <div class="field half"><label class="lb">Categoria <span class="req">*</span></label><select id="p-cat"></select></div>
       <div class="field half"><label class="lb">Descrição</label><input id="p-desc" placeholder="Ex: Notebook Dell"></div>
     </div>
     <div class="hint">As parcelas serão criadas automaticamente como lançamentos mensais, uma por fatura.</div>
   `,onSave:saveParc});
-  fillPCats(tipo);
+  fillPCats(tipo); togglePCard();
 }
+function togglePCard(){const el=$('#p-forma');if(!el)return;const isCard=/[Cc]art/.test(el.value);$('#p-cardWrap').classList.toggle('hide',!isCard);}
 function fillPCats(t){$('#p-cat').innerHTML=CAT[t].map(c=>`<option>${esc(c)}</option>`).join('');}
 function calcParc(){const t=parseFloat($('#p-total').value)||0,q=parseInt($('#p-qtd').value)||0;
   $('#p-preview').textContent=q>0?money(t/q):'R$ 0,00';}
 async function saveParc(){
   const tipo=$('input[name=ptipo]:checked').value;
   const total=parseFloat($('#p-total').value),qtd=parseInt($('#p-qtd').value);
-  const cardId=$('#p-card').value,data=$('#p-data').value,cat=$('#p-cat').value,desc=$('#p-desc').value.trim();
+  const forma=$('#p-forma').value, isCard=/[Cc]art/.test(forma);
+  const cardId=isCard?$('#p-card').value:'',data=$('#p-data').value,cat=$('#p-cat').value,desc=$('#p-desc').value.trim();
   if(!total||total<=0){toast('Informe o valor total.',1);return;}
   if(!qtd||qtd<1){toast('Informe o número de parcelas.',1);return;}
-  if(!cardId){toast('Selecione um cartão.',1);return;}
+  if(isCard&&!cardId){toast('Selecione o cartão ou troque a forma de pagamento.',1);return;}
   if(!data){toast('Informe a data da 1ª parcela.',1);return;}
   const vp=Math.round(total/qtd*100)/100;
   const pid=uid();
@@ -885,7 +961,7 @@ async function saveParc(){
     const d=new Date(d0.getFullYear(),d0.getMonth()+i,d0.getDate());
     const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     parcels.push({id:uid(),tipo,data:ds,valor:vp,categoria:cat,subcategoria:'',
-      formaPagamento:'Cartão de crédito',cartaoId:cardId,descricao:desc,observacao:'',
+      formaPagamento:forma,cartaoId:cardId,descricao:desc,observacao:'',
       comprovante:null,parcelamentoId:pid,parcelaNum:i+1,parcelaTotal:qtd});
   }
   try{
@@ -1027,47 +1103,111 @@ function invoiceRef(dateStr,fech,venc){
   return {key:cy+'-'+String(cm+1).padStart(2,'0'),closing,due};
 }
 function renderFaturas(){
-  $('#viewSub').textContent='Faturas por cartão · geradas automaticamente';
+  $('#viewSub').textContent='Fatura do mês selecionado · por cartão';
   const cards=DB.cards.filter(c=>inScope(c.tipo));
-  if(!cards.length){$('#content').innerHTML=`<div class="card empty"><div class="big">▤</div>Cadastre um cartão para ver faturas.<br><button class="btn primary sm" style="margin-top:14px" onclick="go('cartoes')">Ir para cartões</button></div>`;return;}
-  let h='';
+  const top=`<div class="filters" style="justify-content:flex-start;margin-bottom:6px">${monthNav()}</div>`;
+  if(!cards.length){$('#content').innerHTML=top+`<div class="card empty"><div class="big">▤</div>Cadastre um cartão para ver faturas.<br><button class="btn primary sm" style="margin-top:14px" onclick="go('cartoes')">Ir para cartões</button></div>`;return;}
+  const mk=ym(refMonth); const now=new Date();
+  let h=top+'<div class="grid g-3">';
   cards.forEach(c=>{
-    const inv={};
-    DB.expenses.filter(e=>e.cartaoId===c.id).forEach(e=>{
-      const r=invoiceRef(e.data,c.fech,c.venc);
-      (inv[r.key]=inv[r.key]||{ref:r,items:[]}).items.push(e);
-    });
-    const keys=Object.keys(inv).sort();
-    // mostra fatura atual e próximas 2
-    const now=new Date();
-    const relevant=keys.filter(k=>inv[k].ref.due>=new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,4);
-    h+=`<div class="section-head"><h2>${esc(c.nome)} <span class="tag ${c.tipo.toLowerCase()}" style="margin-left:6px">${c.tipo}</span></h2><div class="line"></div>
-      <span style="font-size:11px;color:var(--muted)">fecha ${c.fech} · vence ${c.venc}</span></div>`;
-    if(!relevant.length){h+=`<div class="card empty" style="margin-bottom:8px">Sem lançamentos neste cartão.</div>`;return;}
-    h+='<div class="grid g-3">';
-    relevant.forEach(k=>{
-      const f=inv[k];const tot=f.items.reduce((s,e)=>s+e.valor,0);
-      const paid=isPaid(c.id,k);
-      const closed=f.ref.closing<now;
-      const st=paid?['ok','paga']:closed?['warn','fechada']:['muted','aberta'];
-      h+=`<div class="card pad">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="eyebrow">Fatura ${monthName(f.ref.closing)}</span>
-          <span class="tag ${st[0]}">${st[1]}</span></div>
-        <div style="font-size:22px;font-weight:600;margin:10px 0 4px">${money(tot)}</div>
-        <div style="font-size:11px;color:var(--muted)">Fecha ${fmtDate(f.ref.closing.toISOString().slice(0,10))} · Vence ${fmtDate(f.ref.due.toISOString().slice(0,10))}</div>
-        <div class="mini-list" style="margin-top:12px;max-height:160px;overflow-y:auto">
-          ${f.items.sort((a,b)=>a.data.localeCompare(b.data)).map(e=>`<div class="mini"><span class="l">${esc(e.descricao||e.categoria)}${e.parcelaNum?` <span class="tag muted">${e.parcelaNum}/${e.parcelaTotal}</span>`:''}</span><span>${money(e.valor)}</span></div>`).join('')}
-        </div>
-        <button class="btn sm ${paid?'ghost':'primary'}" style="width:100%;margin-top:12px" onclick="togglePaid('${c.id}','${k}')">${paid?'Marcar como não paga':'Marcar como paga'}</button>
-      </div>`;
-    });
-    h+='</div>';
+    const items=DB.expenses.filter(e=>e.cartaoId===c.id && invoiceRef(e.data,c.fech,c.venc).key===mk).sort((a,b)=>a.data.localeCompare(b.data));
+    const tot=items.reduce((s,e)=>s+e.valor,0);
+    const probe=refMonth.getFullYear()+'-'+String(refMonth.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(c.fech||28,28)).padStart(2,'0');
+    const ref=invoiceRef(probe,c.fech,c.venc);
+    const paid=isPaid(c.id,mk), closed=ref.closing<now;
+    const st=paid?['ok','paga']:closed?['warn','fechada']:['muted','aberta'];
+    h+=`<div class="card pad">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="eyebrow">${esc(c.nome)} <span class="tag ${c.tipo.toLowerCase()}" style="margin-left:4px">${c.tipo}</span></span>
+        <span class="tag ${st[0]}">${st[1]}</span></div>
+      <div style="font-size:24px;font-family:var(--serif);margin:10px 0 4px">${money(tot)}</div>
+      <div style="font-size:11px;color:var(--muted)">Fecha ${fmtDate(ref.closing.toISOString().slice(0,10))} · Vence ${fmtDate(ref.due.toISOString().slice(0,10))}</div>
+      <div class="mini-list" style="margin-top:12px;max-height:220px;overflow-y:auto">
+        ${items.length?items.map(e=>`<div class="mini"><span class="l">${esc(e.descricao||e.categoria)}${e.parcelaNum?` <span class="tag muted">${e.parcelaNum}/${e.parcelaTotal}</span>`:''}</span><span>${money(e.valor)}</span></div>`).join(''):'<div style="color:var(--muted2);font-size:11px;padding:10px 0">Sem lançamentos nesta fatura.</div>'}
+      </div>
+      ${items.length?`<button class="btn sm ${paid?'ghost':'primary'}" style="width:100%;margin-top:12px" onclick="togglePaid('${c.id}','${mk}')">${paid?'Marcar como não paga':'Marcar como paga'}</button>`:''}
+    </div>`;
   });
+  h+='</div>';
   $('#content').innerHTML=h;
 }
 function togglePaid(cid,k){
   (isPaid(cid,k)?removePaid(cid,k):addPaid(cid,k)).catch(err=>toast('Erro: '+(err.message||err),1));}
+
+/* ============================================================
+   GANHOS / RECEITAS
+   ============================================================ */
+function renderGanhos(){
+  $('#viewSub').textContent='Entradas / receitas · PF e PJ';
+  const mes=DB.incomes.filter(i=>inScope(i.tipo)&&sameMonth(i.data,refMonth));
+  const totMes=mes.reduce((s,i)=>s+i.valor,0);
+  const totPF=DB.incomes.filter(i=>i.tipo==='PF'&&sameMonth(i.data,refMonth)).reduce((s,i)=>s+i.valor,0);
+  const totPJ=DB.incomes.filter(i=>i.tipo==='PJ'&&sameMonth(i.data,refMonth)).reduce((s,i)=>s+i.valor,0);
+  const gastoMes=monthExpenses().filter(e=>inScope(e.tipo)).reduce((s,e)=>s+e.valor,0);
+  const saldo=totMes-gastoMes;
+  const byCat={}; mes.forEach(i=>byCat[i.categoria||'—']=(byCat[i.categoria||'—']||0)+i.valor);
+  const catSorted=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const catMax=catSorted.length?catSorted[0][1]:1;
+  const list=DB.incomes.filter(i=>inScope(i.tipo)).slice().sort((a,b)=>b.data.localeCompare(a.data));
+  $('#content').innerHTML=`
+  <div class="filters" style="justify-content:space-between">
+    ${monthNav()}
+    <button class="btn primary" onclick="openIncome()">+ Novo ganho</button>
+  </div>
+  <div class="grid g-4">
+    <div class="card stat" style="border-top:2px solid var(--ok)"><div class="lab">↑ Ganhos do mês</div><div class="val pos">${money(totMes)}</div><div class="meta">${mes.length} entradas</div></div>
+    <div class="card stat pf"><div class="lab">Ganhos PF</div><div class="val">${money(totPF)}</div></div>
+    <div class="card stat pj"><div class="lab">Ganhos PJ</div><div class="val">${money(totPJ)}</div></div>
+    <div class="card stat ${saldo>=0?'acc':'warn'}"><div class="lab">= Saldo do mês</div><div class="val ${saldo>=0?'pos':'neg'}">${money(saldo)}</div><div class="meta">ganhos − gastos</div></div>
+  </div>
+  ${catSorted.length?`<div class="card pad" style="margin-top:14px"><div class="eyebrow">Ganhos por categoria · ${monthFull(refMonth)}</div><div style="margin-top:10px">${catSorted.map(([c,v])=>`<div class="bar-row"><div class="name">${esc(c)}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/catMax*100).toFixed(0)}%;background:linear-gradient(90deg,var(--ok),#2fae63)"></div></div><div class="amt">${money(v)}</div></div>`).join('')}</div></div>`:''}
+  <div class="section-head"><h2>Todos os ganhos</h2><div class="line"></div><span class="tag muted">${list.length} · ${money(list.reduce((s,i)=>s+i.valor,0))}</span></div>
+  ${list.length?`<div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Recebimento</th><th class="num">Valor</th><th></th></tr></thead><tbody>${list.map(i=>`<tr>
+    <td>${fmtDate(i.data)}</td>
+    <td>${esc(i.descricao||'—')}</td>
+    <td>${esc(i.categoria||'—')}</td>
+    <td><span class="tag ${i.tipo.toLowerCase()}">${i.tipo}</span></td>
+    <td>${esc(i.forma||'—')}</td>
+    <td class="num pos">${money(i.valor)}</td>
+    <td><div class="row-actions"><button class="icon-btn" onclick="openIncome('${i.id}')" title="Editar">✎</button><button class="icon-btn del" onclick="delIncome('${i.id}')" title="Excluir">✕</button></div></td>
+  </tr>`).join('')}</tbody></table></div>`:`<div class="card empty"><div class="big">↑</div>Nenhum ganho registrado.<br><button class="btn primary sm" style="margin-top:14px" onclick="openIncome()">+ Registrar ganho</button></div>`}
+  `;
+}
+function openIncome(id){
+  const i=id?DB.incomes.find(x=>x.id===id):null;
+  const tipo=i?i.tipo:(SCOPE==='PJ'?'PJ':'PF');
+  modal({title:i?'Editar ganho':'Novo ganho',wide:true,body:`
+    <div class="field"><label class="lb">Tipo <span class="req">*</span></label>
+      <div class="seg">
+        <input type="radio" name="gtipo" id="g-pf" value="PF" ${tipo==='PF'?'checked':''} onchange="fillGCats('PF')"><label for="g-pf">PF · Pessoa Física</label>
+        <input type="radio" name="gtipo" id="g-pj" value="PJ" ${tipo==='PJ'?'checked':''} onchange="fillGCats('PJ')"><label for="g-pj">PJ · Pessoa Jurídica</label>
+      </div></div>
+    <div class="field-row">
+      <div class="field half"><label class="lb">Data <span class="req">*</span></label><input type="date" id="g-data" value="${i?i.data:todayYMD()}"></div>
+      <div class="field half"><label class="lb">Valor <span class="req">*</span></label><input type="number" step="0.01" id="g-valor" value="${i?i.valor:''}" placeholder="0,00"></div>
+    </div>
+    <div class="field-row">
+      <div class="field half"><label class="lb">Categoria</label><select id="g-cat"></select></div>
+      <div class="field half"><label class="lb">Forma de recebimento</label><select id="g-forma">${RECEB.map(r=>`<option ${i&&i.forma===r?'selected':''}>${r}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label class="lb">Descrição</label><input id="g-desc" value="${i?esc(i.descricao||''):''}" placeholder="Ex: Comissão financiamento cliente X"></div>
+    <div class="field"><label class="lb">Observação</label><textarea id="g-obs" placeholder="Opcional">${i?esc(i.observacao||''):''}</textarea></div>
+  `,onSave:()=>{
+    const tp=$('input[name=gtipo]:checked').value, data=$('#g-data').value, valor=parseFloat($('#g-valor').value);
+    if(!data){toast('Informe a data.',1);return;}
+    if(!valor||valor<=0){toast('Informe um valor válido.',1);return;}
+    const obj={tipo:tp,data,valor,categoria:$('#g-cat').value,forma:$('#g-forma').value,descricao:$('#g-desc').value.trim(),observacao:$('#g-obs').value.trim()};
+    (async()=>{try{
+      if(id) await dbUpdate('incomes',id,obj);
+      else   await dbInsert('incomes',{id:uid(),...obj});
+      closeModal();toast('Ganho salvo.');
+    }catch(err){toast('Erro ao salvar: '+(err.message||err),1);}})();
+  }});
+  fillGCats(tipo,i?i.categoria:null);
+}
+function fillGCats(t,sel){$('#g-cat').innerHTML=INC_CAT[t].map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');}
+function delIncome(id){const i=DB.incomes.find(x=>x.id===id);
+  confirmBox(`Excluir ganho "${i.descricao||i.categoria}" (${money(i.valor)})?`,async()=>{try{await dbDelete('incomes',id);toast('Ganho excluído.');}catch(err){toast('Erro: '+(err.message||err),1);}});}
 
 /* ============================================================
    INVESTIMENTOS
@@ -1238,11 +1378,18 @@ function repMensal(){
   const fixPagas=DB.fixed.filter(f=>inScope(f.tipo)&&isFixPaid(f.id,_mk));
   const fixPend=DB.fixed.filter(f=>inScope(f.tipo)&&!isFixPaid(f.id,_mk));
   const future=DB.expenses.filter(e=>e.parcelamentoId&&inScope(e.tipo)&&parseYMD(e.data)>new Date());
+  const ganhoMes=DB.incomes.filter(i=>inScope(i.tipo)&&sameMonth(i.data,refMonth)).reduce((s,i)=>s+i.valor,0);
+  const saldo=ganhoMes-total;
   return`<div class="section-head"><h2>Mensal · ${monthName(refMonth)}</h2><div class="line"></div><span class="tag acc">${money(total)}</span></div>
   <div class="grid g-3">
-    <div class="card stat acc"><div class="lab">Total do mês</div><div class="val">${money(total)}</div></div>
+    <div class="card stat acc"><div class="lab">Total gastos</div><div class="val">${money(total)}</div></div>
     <div class="card stat pf"><div class="lab">Total PF</div><div class="val">${money(totPF)}</div></div>
     <div class="card stat pj"><div class="lab">Total PJ</div><div class="val">${money(totPJ)}</div></div>
+  </div>
+  <div class="grid g-3" style="margin-top:14px">
+    <div class="card stat" style="border-top:2px solid var(--ok)"><div class="lab">Ganhos do mês</div><div class="val pos">${money(ganhoMes)}</div></div>
+    <div class="card stat" style="border-top:2px solid var(--danger)"><div class="lab">Gastos do mês</div><div class="val neg">${money(total)}</div></div>
+    <div class="card stat ${saldo>=0?'acc':'warn'}"><div class="lab">Saldo</div><div class="val ${saldo>=0?'pos':'neg'}">${money(saldo)}</div></div>
   </div>
   <div class="grid g-2" style="margin-top:14px">
     ${breakTable('Por categoria',catBreak(list),total)}
@@ -1304,6 +1451,7 @@ function refreshCounts(){
   $('#c-lanc').textContent=DB.expenses.length||'';
   $('#c-card').textContent=DB.cards.length||'';
   $('#c-fix').textContent=DB.fixed.filter(f=>!isFixPaid(f.id,ym(new Date()))).length||'';
+  const g=$('#c-ganho'); if(g)g.textContent=DB.incomes.length||'';
 }
 $$('.nav-item').forEach(n=>n.addEventListener('click',()=>go(n.dataset.view)));
 $$('#scope button').forEach(b=>b.addEventListener('click',()=>{
@@ -1317,6 +1465,7 @@ window.openExpense=openExpense;window.delExpense=delExpense;window.fillCats=fill
 window.openCard=openCard;window.delCard=delCard;window.openParc=openParc;window.fillPCats=fillPCats;window.calcParc=calcParc;
 window.viewParc=viewParc;window.delParc=delParc;window.openFix=openFix;window.fillFCats=fillFCats;window.delFix=delFix;window.setFixStatus=setFixStatus;window.toggleFixPaid=toggleFixPaid;window.toggleParcelaPaid=toggleParcelaPaid;window.shiftMonth=shiftMonth;window.thisMonth=thisMonth;
 window.togglePaid=togglePaid;window.openInv=openInv;window.updInv=updInv;window.delInv=delInv;window.exportCSV=exportCSV;
+window.openIncome=openIncome;window.delIncome=delIncome;window.fillGCats=fillGCats;window.renderGanhos=renderGanhos;window.togglePCard=togglePCard;
 window.closeModal=closeModal;window.go=go;window.lancFilter=lancFilter;window.renderLancamentos=renderLancamentos;window.repType=repType;window.renderRelatorios=renderRelatorios;
 
 /* ============================================================
