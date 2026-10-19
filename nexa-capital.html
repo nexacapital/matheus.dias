@@ -263,6 +263,7 @@ checkAuth();
     <div class="ni" data-page="clientes"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Clientes<span class="ndot" id="ndot" style="display:none"></span></div>
     <div class="ni" data-page="agenda"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Agenda</div>
     <div class="ni" data-page="comparativo"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Comparativo PDF</div>
+    <div class="ni" data-page="comparativo-cgi"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Comparativo CGI</div>
     <div class="sb-sec">Operações</div>
     
     
@@ -428,6 +429,26 @@ checkAuth();
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
           <button class="btn bo" onclick="cmpReset()">Limpar</button>
           <button class="btn bg" onclick="gerarComparativoPDF()">📄 Baixar PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARATIVO CGI -->
+    <div class="pg ain" id="page-comparativo-cgi">
+      <div class="ph"><div><h1>Comparativo CGI</h1><p>Crédito com Garantia de Imóvel — monte o comparativo e gere o PDF com a marca NEXA</p><div class="phl"></div></div></div>
+      <div class="card">
+        <div class="ct" style="margin-bottom:8px">Dados do cliente</div>
+        <div class="fr">
+          <div class="fg"><label>Nome do cliente</label><input type="text" id="cgi-nome" placeholder="Nome" oninput="_salvarRascunhoCGI()"></div>
+          <div class="fg"><label>Renda familiar (opcional)</label><input type="text" id="cgi-renda" placeholder="R$ 0,00" oninput="fmtCur(this);_salvarRascunhoCGI()"></div>
+        </div>
+        <div id="cgi-cenarios"></div>
+        <button class="btn bo bsm" onclick="cgiAddCenario()" style="margin-top:6px">+ Adicionar cenário (outro valor de imóvel/crédito)</button>
+        <div class="ct" style="margin-top:18px">Observações do correspondente</div>
+        <div class="fg"><textarea id="cgi-obs" placeholder="Ex: Taxas sujeitas à aprovação..." style="min-height:60px" oninput="_salvarRascunhoCGI()"></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+          <button class="btn bo" onclick="cgiReset()">Limpar</button>
+          <button class="btn bg" onclick="gerarCGIPDF()">📄 Baixar PDF</button>
         </div>
       </div>
     </div>
@@ -661,18 +682,25 @@ checkAuth();
       </div>
       <div class="fr">
         <div class="fg"><label>Estado Civil</label>
-          <select id="nc-ec" onchange="toggleConj()">
+          <select id="nc-ec">
             <option value="">Selecione...</option><option value="solteiro">Solteiro(a)</option><option value="casado">Casado(a)</option><option value="divorciado">Divorciado(a)</option><option value="viuvo">Viúvo(a)</option><option value="uniao">União Estável</option>
           </select>
         </div>
+        <div class="fg"><label>Comprará sozinho?</label>
+          <select id="nc-sozinho" onchange="toggleConj()">
+            <option value="sim">Sim, somente ele(a)</option><option value="nao">Não, há 2ª pessoa</option>
+          </select>
+        </div>
+      </div>
+      <div class="fr">
         <div class="fg"><label>WhatsApp <span class="rq">*</span></label><input type="text" id="nc-tel" placeholder="(00) 00000-0000" maxlength="15" oninput="mPhone(this)"><div class="fe" id="e-nc-tel">Obrigatório</div></div>
       </div>
       <div id="nc-cj" style="display:none">
-        <div class="ib">⚠️ Dados do cônjuge obrigatórios para casado(a) / União Estável.</div>
-        <div class="fr f"><div class="fg"><label>Nome do Cônjuge <span class="rq">*</span></label><input type="text" id="nc-cjnm" placeholder="Nome completo"></div></div>
+        <div class="ib">👥 Dados da 2ª pessoa que entra na compra (cônjuge, familiar, sócio…).</div>
+        <div class="fr f"><div class="fg"><label>Nome da 2ª Pessoa <span class="rq">*</span></label><input type="text" id="nc-cjnm" placeholder="Nome completo"></div></div>
         <div class="fr">
-          <div class="fg"><label>CPF Cônjuge</label><input type="text" id="nc-cjcpf" maxlength="14" oninput="mCPF(this)" placeholder="000.000.000-00"></div>
-          <div class="fg"><label>Nasc. Cônjuge</label><input type="date" id="nc-cjnasc"></div>
+          <div class="fg"><label>CPF 2ª Pessoa</label><input type="text" id="nc-cjcpf" maxlength="14" oninput="mCPF(this)" placeholder="000.000.000-00"></div>
+          <div class="fg"><label>Nasc. 2ª Pessoa</label><input type="date" id="nc-cjnasc"></div>
         </div>
       </div>
       <div class="ct" style="margin-top:14px">Financiamento</div>
@@ -2658,7 +2686,9 @@ function gerarPropostaPDF(){
 }
 
 // Geração de PDF compartilhada (proposta do cliente + aba Comparativo)
-function _gerarPDFComparativo(nomeCli,cenarios,obsLivre){
+function _gerarPDFComparativo(nomeCli,cenarios,obsLivre,opts){
+  opts=opts||{};
+  const isCGI=opts.tipo==='cgi';
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({unit:'mm',format:'a4'});
   const W=210,m=16;
@@ -2677,7 +2707,7 @@ function _gerarPDFComparativo(nomeCli,cenarios,obsLivre){
   const hoje=new Date();
   let y=70;
   doc.setTextColor(...DK);doc.setFont('helvetica','bold');doc.setFontSize(13);
-  doc.text('COMPARATIVO DE FINANCIAMENTO',W/2,y,{align:'center'});y+=6;
+  doc.text(isCGI?'COMPARATIVO DE CREDITO COM GARANTIA':'COMPARATIVO DE FINANCIAMENTO',W/2,y,{align:'center'});y+=6;
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(80,90,100);
   doc.text('Preparado para: '+nomeCli,W/2,y,{align:'center'});y+=5;
   doc.setFontSize(8.5);doc.setTextColor(120,130,140);
@@ -2693,9 +2723,11 @@ function _gerarPDFComparativo(nomeCli,cenarios,obsLivre){
       doc.text('Cen\u00e1rio '+(ci+1),m,y);y+=6;
     }
     const entrada=cen.entrada||Math.max(0,cen.iv-cen.fv);
-    // ===== 3 cards arredondados de dados =====
-    const boxes=[['VALOR DO IMOVEL',fmt(cen.iv)],['FINANCIADO',fmt(cen.fv)],['ENTRADA',fmt(entrada)]];
-    const gap=5, bw=(W-2*m-2*gap)/3;
+    // ===== cards de dados (CGI: imóvel + crédito, sem entrada) =====
+    const boxes=isCGI
+      ? [['VALOR DO IMOVEL',fmt(cen.iv)],['CREDITO LIBERADO',fmt(cen.fv)]]
+      : [['VALOR DO IMOVEL',fmt(cen.iv)],['FINANCIADO',fmt(cen.fv)],['ENTRADA',fmt(entrada)]];
+    const nb=boxes.length, gap=5, bw=(W-2*m-(nb-1)*gap)/nb;
     boxes.forEach((bx,k)=>{
       const x=m+k*(bw+gap);
       doc.setFillColor(...CREME);doc.roundedRect(x,y,bw,18,3,3,'F');
@@ -2763,7 +2795,7 @@ function _gerarPDFComparativo(nomeCli,cenarios,obsLivre){
     doc.text('Simulacoes sujeitas a analise da instituicao. CET = Custo Efetivo Total.  Pag. '+p+'/'+pages,W-m-4,290.5,{align:'right'});
   }
 
-  doc.save('Proposta_NEXA_'+nomeCli.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf');
+  doc.save((isCGI?'Comparativo_CGI_NEXA_':'Proposta_NEXA_')+nomeCli.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf');
 }
 
 function _salvarRascunhoComparativo(){
@@ -2863,6 +2895,89 @@ function gerarComparativoPDF(){
   if(!cenarios.length){alert('Adicione ao menos um banco em um cenário.');return;}
   // reaproveita a mesma geração de PDF da proposta
   _gerarPDFComparativo(nomeCli,cenarios,obsLivre);
+}
+
+// ===== ABA COMPARATIVO CGI (Crédito com Garantia de Imóvel — sem entrada) =====
+let cgiCenarios=[];
+function _cgiNovoCenario(){return {imovel:'',financiamento:'',linhas:[_novaLinha()]};}
+function renderCGI(){
+  if(!cgiCenarios.length){ if(!_restaurarRascunhoCGI()) cgiCenarios=[_cgiNovoCenario()]; }
+  const el=document.getElementById('cgi-cenarios');
+  if(!el)return;
+  const multi=cgiCenarios.length>1;
+  const bancoOpts=banks.map(b=>'<option value="'+(b.nome||'').replace(/"/g,'&quot;')+'">').join('');
+  el.innerHTML=cgiCenarios.map((cen,ci)=>`
+    <div style="border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:14px;background:rgba(255,255,255,.02)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="ct" style="margin:0">${multi?'Cenário '+(ci+1):'Valores e bancos'}</div>
+        ${multi?`<button class="btn brd bsm" onclick="_cgiCenDel(${ci})" title="Remover cenário">✕ Cenário</button>`:''}
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <div class="fg"><label>Valor do imóvel (garantia)</label><input type="text" value="${cen.imovel||''}" oninput="fmtCur(this);_cgiCenSet(${ci},'imovel',this.value)" placeholder="R$ 0,00"></div>
+        <div class="fg"><label>Crédito liberado</label><input type="text" value="${cen.financiamento||''}" oninput="fmtCur(this);_cgiCenSet(${ci},'financiamento',this.value)" placeholder="R$ 0,00"></div>
+      </div>
+      <div style="font-size:10px;color:var(--mu);margin-bottom:6px;letter-spacing:.5px">BANCOS DESTE CENÁRIO</div>
+      ${cen.linhas.map((l,li)=>`
+        <div style="border:1px solid var(--bd);border-radius:8px;padding:9px;margin-bottom:7px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+            <input list="cgi-bancos-dl" value="${(l.banco||'').replace(/"/g,'&quot;')}" onchange="_cgiSet(${ci},${li},'banco',this.value)" placeholder="Banco" style="flex:1;font-size:12px;font-weight:700;color:var(--gd);padding:6px 8px">
+            <button class="btn brd bsm" onclick="_cgiLinDel(${ci},${li})" style="margin-left:6px" title="Remover banco">✕</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+            <div><label style="font-size:9px;color:var(--mu)">Taxa a.a.(%) + TR</label><input value="${l.taxaAA||''}" oninput="fmtTaxa(this)" onchange="_cgiSet(${ci},${li},'taxaAA',this.value)" placeholder="12,29" style="font-size:11px;padding:5px 7px"></div>
+            <div><label style="font-size:9px;color:var(--mu)">CET (%)</label><input value="${l.cet||''}" oninput="fmtTaxa(this)" onchange="_cgiSet(${ci},${li},'cet',this.value)" placeholder="12,75" style="font-size:11px;padding:5px 7px"></div>
+            <div><label style="font-size:9px;color:var(--mu)">Prazo (meses)</label><input value="${l.prazo||''}" onchange="_cgiSet(${ci},${li},'prazo',this.value)" placeholder="180" style="font-size:11px;padding:5px 7px"></div>
+            <div><label style="font-size:9px;color:var(--mu)">Parcela Inicial</label><input value="${l.pInicial||''}" oninput="fmtCur(this)" onchange="_cgiSet(${ci},${li},'pInicial',this.value)" placeholder="R$ 7.783,08" style="font-size:11px;padding:5px 7px"></div>
+            <div><label style="font-size:9px;color:var(--mu)">Parcela Final</label><input value="${l.pFinal||''}" oninput="fmtCur(this)" onchange="_cgiSet(${ci},${li},'pFinal',this.value)" placeholder="R$ 1.712,50" style="font-size:11px;padding:5px 7px"></div>
+            <div><label style="font-size:9px;color:var(--mu)">Amortização</label><select onchange="_cgiSet(${ci},${li},'amort',this.value)" style="font-size:11px;padding:5px 7px"><option ${l.amort==='SAC'?'selected':''}>SAC</option><option ${l.amort==='PRICE'?'selected':''}>PRICE</option></select></div>
+          </div>
+        </div>`).join('')}
+      <button class="btn bo bsm" onclick="cgiAddLinha(${ci})">+ Banco</button>
+    </div>`).join('')+'<datalist id="cgi-bancos-dl">'+bancoOpts+'</datalist>';
+}
+function cgiAddCenario(){cgiCenarios.push(_cgiNovoCenario());renderCGI();}
+function _cgiCenDel(ci){cgiCenarios.splice(ci,1);if(!cgiCenarios.length)cgiCenarios.push(_cgiNovoCenario());renderCGI();}
+function cgiAddLinha(ci){cgiCenarios[ci].linhas.push(_novaLinha());renderCGI();}
+function _cgiLinDel(ci,li){cgiCenarios[ci].linhas.splice(li,1);if(!cgiCenarios[ci].linhas.length)cgiCenarios[ci].linhas.push(_novaLinha());renderCGI();}
+function _cgiSet(ci,li,campo,v){cgiCenarios[ci].linhas[li][campo]=v;_salvarRascunhoCGI();}
+function _cgiCenSet(ci,campo,v){cgiCenarios[ci][campo]=v;_salvarRascunhoCGI();}
+function cgiReset(){
+  if(!confirm('Limpar tudo do comparativo CGI? O que você digitou será apagado.'))return;
+  document.getElementById('cgi-nome').value='';
+  document.getElementById('cgi-renda').value='';
+  document.getElementById('cgi-obs').value='';
+  cgiCenarios=[_cgiNovoCenario()];
+  try{localStorage.removeItem('nexa_cgi_rascunho');}catch(e){}
+  renderCGI();
+}
+function _salvarRascunhoCGI(){
+  try{
+    const d={nome:(document.getElementById('cgi-nome')||{}).value||'',renda:(document.getElementById('cgi-renda')||{}).value||'',obs:(document.getElementById('cgi-obs')||{}).value||'',cenarios:cgiCenarios};
+    localStorage.setItem('nexa_cgi_rascunho',JSON.stringify(d));
+  }catch(e){}
+}
+function _restaurarRascunhoCGI(){
+  try{
+    const r=localStorage.getItem('nexa_cgi_rascunho');
+    if(r){const d=JSON.parse(r);
+      if(d.cenarios&&d.cenarios.length){cgiCenarios=d.cenarios;
+        setTimeout(()=>{
+          const n=document.getElementById('cgi-nome');if(n)n.value=d.nome||'';
+          const rd=document.getElementById('cgi-renda');if(rd)rd.value=d.renda||'';
+          const o=document.getElementById('cgi-obs');if(o)o.value=d.obs||'';
+        },0);
+        return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
+function gerarCGIPDF(){
+  const nomeCli=(document.getElementById('cgi-nome').value||'').trim()||'Cliente';
+  const obsLivre=(document.getElementById('cgi-obs').value||'').trim();
+  const cenarios=cgiCenarios.map(cen=>({iv:_num(cen.imovel),fv:_num(cen.financiamento),entrada:0,linhas:cen.linhas.filter(l=>l.banco&&l.banco.trim())})).filter(cen=>cen.linhas.length);
+  if(!cenarios.length){alert('Adicione ao menos um banco em um cenário.');return;}
+  _gerarPDFComparativo(nomeCli,cenarios,obsLivre,{tipo:'cgi'});
 }
 
 // ===== CLIENT DETAIL (recriada) =====
@@ -2973,7 +3088,7 @@ async function salvarModelos(){
 function openNewClient(){
   ['nc-nm','nc-cpf','nc-tel','nc-iv','nc-fv','nc-obs','nc-cjnm','nc-cjcpf'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   document.getElementById('nc-nasc').value='';document.getElementById('nc-cjnasc').value='';
-  document.getElementById('nc-ec').value='';document.getElementById('nc-cj').style.display='none';
+  document.getElementById('nc-ec').value='';var _ncs=document.getElementById('nc-sozinho');if(_ncs)_ncs.value='sim';document.getElementById('nc-cj').style.display='none';
   document.getElementById('nc-lwarn').style.display='none';
   const _df=document.getElementById('nc-docfin');if(_df)_df.value='nao';
   const _di=document.getElementById('nc-docinfo');if(_di)_di.style.display='none';
@@ -2981,7 +3096,7 @@ function openNewClient(){
   document.getElementById('nc-bchips').innerHTML=banks.map(b=>`<div class="bchip" data-bid="${b.id}" onclick="this.classList.toggle('sel')">${b.nome}</div>`).join('');
   openModal('mo-nc');
 }
-function toggleConj(){const v=document.getElementById('nc-ec').value;document.getElementById('nc-cj').style.display=(v==='casado'||v==='uniao')?'block':'none';}
+function toggleConj(){const s=document.getElementById('nc-sozinho').value;document.getElementById('nc-cj').style.display=(s==='nao')?'block':'none';}
 function chkLim(){
   const iv=parseCur(document.getElementById('nc-iv').value);
   const fv=parseCur(document.getElementById('nc-fv').value);
@@ -3008,7 +3123,7 @@ function saveNewClient(){
   if(iv>0&&fv>iv*_ncpct){chkLim();ok=false;}
   if(!ok)return;
   const selBanks=[...document.querySelectorAll('#nc-bchips .bchip.sel')].map(el=>el.dataset.bid);
-  const c={id:'c_'+Date.now(),nome:nm,telefone:tl,cpf:document.getElementById('nc-cpf').value,nascimento:document.getElementById('nc-nasc').value,estadoCivil:document.getElementById('nc-ec').value,conjuge:(['casado','uniao'].includes(document.getElementById('nc-ec').value))?{nome:document.getElementById('nc-cjnm').value,cpf:document.getElementById('nc-cjcpf').value,nascimento:document.getElementById('nc-cjnasc').value}:null,valorImovel:iv,valorFinanciamento:fv,rendaFamiliar:parseCur(document.getElementById('nc-renda').value),prazoIntencao:document.getElementById('nc-prazo').value||'',obs:(function(){const base=document.getElementById('nc-obs').value||'';const d=_ncdoc?('Financia documentação: SIM (~5% do imóvel = '+(iv*0.05).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+')'):'Financia documentação: Não';return base?(base+' | '+d):d;})(),status:'novo',bancos:selBanks,bancoEscolhido:'',origem:'interno',dataCadastro:new Date().toISOString(),entrouEtapaEm:new Date().toISOString()};
+  const c={id:'c_'+Date.now(),nome:nm,telefone:tl,cpf:document.getElementById('nc-cpf').value,nascimento:document.getElementById('nc-nasc').value,estadoCivil:document.getElementById('nc-ec').value,conjuge:(document.getElementById('nc-sozinho')&&document.getElementById('nc-sozinho').value==='nao')?{nome:document.getElementById('nc-cjnm').value,cpf:document.getElementById('nc-cjcpf').value,nascimento:document.getElementById('nc-cjnasc').value}:null,valorImovel:iv,valorFinanciamento:fv,rendaFamiliar:parseCur(document.getElementById('nc-renda').value),prazoIntencao:document.getElementById('nc-prazo').value||'',obs:(function(){const base=document.getElementById('nc-obs').value||'';const d=_ncdoc?('Financia documentação: SIM (~5% do imóvel = '+(iv*0.05).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+')'):'Financia documentação: Não';return base?(base+' | '+d):d;})(),status:'novo',bancos:selBanks,bancoEscolhido:'',origem:'interno',dataCadastro:new Date().toISOString(),entrouEtapaEm:new Date().toISOString()};
   clients.unshift(c);closeModal('mo-nc');saveClients();renderAll();
 }
 
@@ -3477,7 +3592,7 @@ function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 function toggleSB(){document.getElementById('sbo').classList.toggle('open');document.getElementById('sidebar').classList.toggle('open');}
 function closeSB(){document.getElementById('sbo').classList.remove('open');document.getElementById('sidebar').classList.remove('open');}
-function navTo(p){document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));const ni=document.querySelector(`.ni[data-page="${p}"]`);if(ni)ni.classList.add('active');document.querySelectorAll('.pg').forEach(x=>x.classList.remove('active'));const pg=document.getElementById('page-'+p);if(pg)pg.classList.add('active');const titles={dashboard:'Dashboard',clientes:'Clientes',agenda:'Agenda',comparativo:'Comparativo PDF',simulador:'Simulador',comparativo:'Comparativo PDF',bancos:'Meus Bancos',financeiro:'Financeiro',corretores:'Corretores',resumo:'Resumo Mensal',marketing:'Marketing'};document.getElementById('ttl').textContent=titles[p]||p;if(p==='resumo'){initResumoSelects();loadArquivados().then(renderResumo);}if(p==='marketing'){loadArquivados().then(renderMarketing);}if(p==='corretores'){loadArquivados().then(renderCorretores);}if(p==='comparativo'&&typeof renderComparativo==='function')renderComparativo();
+function navTo(p){document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));const ni=document.querySelector(`.ni[data-page="${p}"]`);if(ni)ni.classList.add('active');document.querySelectorAll('.pg').forEach(x=>x.classList.remove('active'));const pg=document.getElementById('page-'+p);if(pg)pg.classList.add('active');const titles={dashboard:'Dashboard',clientes:'Clientes',agenda:'Agenda',comparativo:'Comparativo PDF',simulador:'Simulador',comparativo:'Comparativo PDF','comparativo-cgi':'Comparativo CGI',bancos:'Meus Bancos',financeiro:'Financeiro',corretores:'Corretores',resumo:'Resumo Mensal',marketing:'Marketing'};document.getElementById('ttl').textContent=titles[p]||p;if(p==='resumo'){initResumoSelects();loadArquivados().then(renderResumo);}if(p==='marketing'){loadArquivados().then(renderMarketing);}if(p==='corretores'){loadArquivados().then(renderCorretores);}if(p==='comparativo'&&typeof renderComparativo==='function')renderComparativo();if(p==='comparativo-cgi'&&typeof renderCGI==='function')renderCGI();
   if(window.innerWidth<=768)closeSB();}
 
 

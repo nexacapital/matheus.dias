@@ -144,6 +144,17 @@ try{ supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){ co
           <div class="field-error" id="e-estado">Campo obrigatório.</div>
         </div>
         <div class="form-group">
+          <label>Vai comprar sozinho(a)? <span class="req">*</span></label>
+          <select id="f-sozinho" onchange="toggleConjuge()">
+            <option value="">Selecione...</option>
+            <option value="sim">Sim, somente eu</option>
+            <option value="nao">Não, terá uma segunda pessoa</option>
+          </select>
+          <div class="field-error" id="e-sozinho">Campo obrigatório.</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
           <label>WhatsApp <span class="req">*</span></label>
           <input type="text" id="f-tel" placeholder="(00) 00000-0000" maxlength="15" inputmode="numeric" oninput="maskPhone(this)" autocomplete="tel">
           <div class="field-error" id="e-tel">Informe um número válido.</div>
@@ -152,26 +163,26 @@ try{ supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); }catch(e){ co
 
       <div class="conjuge-box" id="conjuge-box">
         <div style="margin-bottom:16px;margin-top:6px">
-          <div class="section-label">Dados do Cônjuge</div>
+          <div class="section-label">Dados da Segunda Pessoa</div>
           <div class="info-banner">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            Por ser casado(a), os dados do cônjuge são <strong>&nbsp;obrigatórios</strong> para análise de crédito imobiliário.
+            Preencha os dados da segunda pessoa que entrará na compra (cônjuge, familiar, sócio, etc.). São <strong>&nbsp;obrigatórios</strong> para a análise.
           </div>
           <div class="form-row full">
             <div class="form-group">
-              <label>Nome Completo do Cônjuge <span class="req">*</span></label>
+              <label>Nome Completo da 2ª Pessoa <span class="req">*</span></label>
               <input type="text" id="f-conj-nome" placeholder="Nome completo">
               <div class="field-error" id="e-conj-nome">Campo obrigatório.</div>
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>CPF do Cônjuge <span class="req">*</span></label>
+              <label>CPF da 2ª Pessoa <span class="req">*</span></label>
               <input type="text" id="f-conj-cpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric" oninput="maskCPF(this)">
               <div class="field-error" id="e-conj-cpf">CPF inválido.</div>
             </div>
             <div class="form-group">
-              <label>Data de Nasc. do Cônjuge <span class="req">*</span></label>
+              <label>Data de Nasc. da 2ª Pessoa <span class="req">*</span></label>
               <input type="date" id="f-conj-nasc">
               <div class="field-error" id="e-conj-nasc">Campo obrigatório.</div>
             </div>
@@ -264,7 +275,7 @@ function maskCPF(i){let v=i.value.replace(/\D/g,'').slice(0,11);if(v.length>9)v=
 function maskPhone(i){let v=i.value.replace(/\D/g,'');if(v.length>11&&v.startsWith('55'))v=v.slice(2);v=v.slice(0,11);if(v.length>10)v=v.replace(/^(\d{2})(\d{5})(\d{4}).*/,'($1) $2-$3');else if(v.length>6)v=v.replace(/^(\d{2})(\d{4})(\d+)/,'($1) $2-$3');else if(v.length>2)v=v.replace(/^(\d{2})(\d+)/,'($1) $2');i.value=v;}
 function formatCurrency(i){let v=i.value.replace(/\D/g,'');if(!v){i.value='';return;}i.value=(parseInt(v)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function parseCurrency(s){if(!s)return 0;return parseFloat(s.replace(/[R$\s.]/g,'').replace(',','.'))||0;}
-function toggleConjuge(){const v=document.getElementById('f-estado').value;document.getElementById('conjuge-box').classList.toggle('show',v==='casado'||v==='uniao');}
+function toggleConjuge(){const s=document.getElementById('f-sozinho').value;document.getElementById('conjuge-box').classList.toggle('show',s==='nao');}
 function limiteFinanc(){const doc=document.getElementById('f-docfin');const financiaDoc=doc&&doc.value==='sim';const info=document.getElementById('doc-info');if(info)info.style.display=financiaDoc?'block':'none';const w=document.getElementById('limit-warn');if(w)w.textContent=financiaDoc?'⚠️ Máximo 75% do imóvel (documentação ocupa os outros 5%).':'⚠️ Máximo 80% do valor do imóvel.';return financiaDoc?0.75:0.80;}
 function calcLimit(){const iv=parseCurrency(document.getElementById('f-imovel').value);const fv=parseCurrency(document.getElementById('f-financ').value);const d=document.getElementById('limit-display');const w=document.getElementById('limit-warn');const pct=limiteFinanc();if(iv>0){d.classList.add('show');document.getElementById('limit-val').textContent=(iv*pct).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});if(fv>iv*pct){w.classList.add('show');document.getElementById('f-financ').classList.add('has-error');}else{w.classList.remove('show');document.getElementById('f-financ').classList.remove('has-error');}}else{d.classList.remove('show');w.classList.remove('show');}}
 function setErr(id,show,msg){const e=document.getElementById('e-'+id);const i=document.getElementById('f-'+id);if(e){e.classList.toggle('show',show);if(msg)e.textContent=msg;}if(i)i.classList.toggle('has-error',show);return!show;}
@@ -284,8 +295,9 @@ async function submitForm(){
   if(!document.getElementById('f-estado').value){setErr('estado',true,'Selecione o estado civil.');valid=false;}else setErr('estado',false);
   const tel=document.getElementById('f-tel').value.replace(/\D/g,'');
   if(tel.length<10){setErr('tel',true,'Informe número com DDD.');valid=false;}else setErr('tel',false);
-  const ec=document.getElementById('f-estado').value;
-  if(ec==='casado'||ec==='uniao'){
+  const sozinho=document.getElementById('f-sozinho').value;
+  if(!sozinho){setErr('sozinho',true,'Campo obrigatório.');valid=false;}else setErr('sozinho',false);
+  if(sozinho==='nao'){
     if(!document.getElementById('f-conj-nome').value.trim()){setErr('conj-nome',true,'Campo obrigatório.');valid=false;}else setErr('conj-nome',false);
     const cc=document.getElementById('f-conj-cpf').value.replace(/\D/g,'');
     if(cc.length!==11){setErr('conj-cpf',true,'CPF deve ter 11 dígitos.');valid=false;}else setErr('conj-cpf',false);
@@ -308,7 +320,7 @@ async function submitForm(){
       nascimento: document.getElementById('f-nasc').value,
       estadoCivil: document.getElementById('f-estado').value,
       telefone: document.getElementById('f-tel').value,
-      conjuge: (ec==='casado'||ec==='uniao') ? {
+      conjuge: (document.getElementById('f-sozinho').value==='nao') ? {
         nome: document.getElementById('f-conj-nome').value,
         cpf: document.getElementById('f-conj-cpf').value,
         nascimento: document.getElementById('f-conj-nasc').value
